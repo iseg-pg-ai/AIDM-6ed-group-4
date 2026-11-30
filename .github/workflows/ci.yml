@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+
+      - name: Install dependencies
+        run: uv sync --locked --dev
+
+      - name: Check formatting
+        run: uv run ruff format --check --line-length 120 src tests
+
+      - name: Lint
+        run: uv run ruff check src tests
+
+      - name: Static type check
+        run: uv run pyright src tests
+
+      - name: Cognitive complexity check
+        run: uv run complexipy src
+
+      - name: Run fast offline test suite
+        run: >
+          uv run pytest -m "not slow"
+          --cov=src
+          --cov-branch
+          --cov-report=term-missing
+          --cov-report=xml:reports/coverage/coverage.xml
+          --cov-fail-under=85
+          --junitxml=reports/junit/pytest.xml
+
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-and-coverage-reports
+          path: reports/
+          if-no-files-found: ignore

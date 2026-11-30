@@ -1,0 +1,78 @@
+version: "3"
+
+env:
+  PYTHONUTF8: "1"
+  UV_PROJECT_ENVIRONMENT: .venv
+  UV_LINK_MODE: copy
+
+tasks:
+  lock:
+    desc: Refresh uv.lock after editing pyproject.toml.
+    cmds:
+      - uv lock
+
+  sync:
+    desc: Synchronize the local virtual environment from uv.lock.
+    cmds:
+      - uv sync --locked --dev
+
+  format:
+    desc: Format Python source and test files with Ruff.
+    cmds:
+      - uv run ruff format --line-length 120 src tests
+
+  format-check:
+    desc: Verify Python code formatting without modifying files.
+    cmds:
+      - uv run ruff format --check --line-length 120 src tests
+
+  lint:
+    desc: Lint Python source and test files with Ruff.
+    cmds:
+      - uv run ruff check src tests
+
+  lint-fix:
+    desc: Auto-fix safe Ruff lint findings in source and test files.
+    cmds:
+      - uv run ruff check --fix src tests
+
+  typecheck:
+    desc: Run Pyright static type checking across src and tests.
+    cmds:
+      - uv run pyright src tests
+
+  complexity:
+    desc: Enforce cognitive complexity limits on src with complexipy.
+    cmds:
+      - uv run complexipy src
+
+  test:
+    desc: Run the fast offline unit test suite.
+    cmds:
+      - uv run pytest
+
+  test-cov:
+    desc: Run offline tests with branch coverage and CI report outputs.
+    cmds:
+      - >
+        uv run pytest
+        --cov=src
+        --cov-branch
+        --cov-report=term-missing
+        --cov-report=xml:reports/coverage/coverage.xml
+        --cov-fail-under=85
+        --junitxml=reports/junit/pytest.xml
+
+  check:
+    desc: Execute the full local and CI verification gate.
+    cmds:
+      - task: format-check
+      - task: lint
+      - task: typecheck
+      - task: complexity
+      - task: test-cov
+
+  hooks:
+    desc: Run all configured pre-commit hooks across the repository.
+    cmds:
+      - uv run pre-commit run --all-files
